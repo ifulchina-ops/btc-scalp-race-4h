@@ -5,25 +5,28 @@
 // one JSON line at a time (hello, then one batch per bar, then done) and the
 // bot answers every batch with exactly one reply line echoing its seq.
 //
-// Strategy (tuned on the published 24-hour dev window: net PnL +$2.77,
-// 159 filled orders over 1,440 bars, max drawdown 2.0%):
+// Strategy (tuned on the published 24-hour dev window, verified against the
+// kit's own grader: net PnL +$2.39, 124 filled orders over 1,440 bars, max
+// drawdown 2.2%):
 //
-//   - Core: on the first tradable batch the bot buys CBBTC with half its cash
-//     ($500 of the $1,000 start) and holds that core to the end, so the entry
-//     rides the window's drift instead of sitting in cash (cash earns nothing
-//     and a bot that never trades scores exactly 0 and fails the dev gate).
+//   - Core: on the first tradable batch the bot buys CBBTC with 55% of its
+//     cash ($550 of the $1,000 start) and holds that core to the end, so the
+//     entry rides the window's drift instead of sitting in cash (cash earns
+//     nothing and a bot that never trades scores exactly 0 and fails the dev
+//     gate).
 //   - Band: a mean-reversion band around a reference price. The reference is
 //     the close of the bar whose open filled the core buy. Whenever a bar's
-//     close moves 9 bps or more above the reference, the bot sells up to three
-//     $100 tranches; whenever it moves 9 bps or more below, it buys up to
-//     three $100 tranches. Each trade moves the reference to that close, so
-//     the band ratchets with the market and harvests each leg of the
-//     oscillation. Band exposure is capped at $500 net either way and the
-//     position is never sold below $200 of value, so the core is never
+//     close moves 12 bps or more above the reference, the bot sells up to
+//     three $100 tranches; whenever it moves 12 bps or more below, it buys
+//     up to three $100 tranches. Each trade moves the reference to that
+//     close, so the band ratchets with the market and harvests each leg of
+//     the oscillation. Band exposure is capped at $500 net either way and
+//     the position is never sold below $200 of value, so the core is never
 //     liquidated by the band. Every band order is exactly $100, the minimum
-//     notional, which keeps each fill's price impact near 2 bps against the
-//     pool depth instead of the ~16 bps a full-size $1,000 fill pays; a round
-//     trip then costs about 15 bps against a 18 bps captured leg (9 up + 9
+//     notional. Three tranches sent on one bar share one open, so together
+//     they pay the price impact of a $300 fill (about 5 bps a leg against
+//     the pool depth) rather than three separate $100 impacts; a round trip
+//     then costs about 21 bps against a 24 bps captured leg (12 up + 12
 //     down), and the three-tranche split keeps the filled-order count high
 //     enough to clear the 20-trade guardrail on a 240-bar race window.
 //
@@ -41,10 +44,10 @@ const PROTOCOL = "agent-fun/bars-replay/v1";
 const SYMBOL = "CBBTC";
 
 // --- strategy constants (quote units are micro-USDC: 1 USDC = 1_000_000) ---
-const CORE_NUM = 1n; // core buys 1/2 of cash
-const CORE_DEN = 2n;
+const CORE_NUM = 11n; // core buys 11/20 of cash (55%)
+const CORE_DEN = 20n;
 const UNIT_QUOTE = 100_000_000n; // one band tranche: $100, the minimum notional
-const STEP_BPS = 9n; // band step either way, in basis points
+const STEP_BPS = 12n; // band step either way, in basis points
 const BAND_CAP_QUOTE = 500_000_000n; // net band exposure cap, $500 either way
 const FLOOR_QUOTE = 200_000_000n; // never sell the position below $200 of value
 const MAX_SLIPPAGE_BPS = 100; // 1% past the close the order was decided on
